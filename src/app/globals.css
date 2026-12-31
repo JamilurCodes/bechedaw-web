@@ -1,26 +1,128 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@theme {
+  /* Deep teal / forest primary */
+  --color-brand-50: #eef7f5;
+  --color-brand-100: #d6ece7;
+  --color-brand-200: #afd9d1;
+  --color-brand-300: #7fbfb5;
+  --color-brand-400: #4f9f94;
+  --color-brand-500: #2c8277;
+  --color-brand-600: #1c6960;
+  --color-brand-700: #16544e;
+  --color-brand-800: #12433f;
+  --color-brand-900: #0e3633;
+  --color-brand-950: #07211f;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* Warm amber accent */
+  --color-accent-50: #fdf6e9;
+  --color-accent-100: #faeacb;
+  --color-accent-200: #f4d393;
+  --color-accent-300: #ecb85c;
+  --color-accent-400: #e39f34;
+  --color-accent-500: #d2821e;
+  --color-accent-600: #b56418;
+  --color-accent-700: #914a17;
+  --color-accent-800: #763c19;
+  --color-accent-900: #633218;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --color-cream: #faf7f2;
+  --color-cream-dark: #f2ede4;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+
+  --shadow-card: 0 1px 2px rgba(28, 35, 33, 0.04), 0 8px 24px -12px rgba(28, 35, 33, 0.12);
+  --shadow-pop: 0 18px 50px -18px rgba(14, 54, 51, 0.35);
+
+  --animate-fade-up: fade-up 0.45s ease-out both;
+  --animate-fade-in: fade-in 0.25s ease-out both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
 }
 
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-cream);
+  color: #1c2321;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-brand-200);
+  color: var(--color-brand-950);
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .card {
+    @apply rounded-2xl border border-stone-200/80 bg-white shadow-[var(--shadow-card)];
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-sm font-medium text-stone-700;
+  }
+
+  .field-input {
+    @apply block w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 shadow-xs outline-none placeholder:text-stone-400 transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-500;
+  }
+
+  .field-error {
+    @apply mt-1.5 text-sm text-rose-700;
+  }
+
+  .link-underline {
+    @apply underline decoration-brand-300 decoration-2 underline-offset-4 transition hover:decoration-brand-600;
+  }
+}
+
+/* Thin, unobtrusive scrollbars for horizontal filter rails */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

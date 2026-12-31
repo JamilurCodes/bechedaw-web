@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Bechedaw placeholder">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e6f1ee" />
+      <stop offset="1" stop-color="#f4ece0" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#g)" />
+  <g fill="none" stroke="#1c6960" stroke-opacity="0.35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M310 250h180l-22 170H332z" />
+    <path d="M352 250v-34a48 48 0 0 1 96 0v34" />
+  </g>
+  <text x="400" y="490" text-anchor="middle" font-family="Georgia, serif" font-size="34" fill="#16544e" fill-opacity="0.75">Bechedaw.com</text>
+  <text x="400" y="528" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" letter-spacing="3" fill="#16544e" fill-opacity="0.5">IMAGE UNAVAILABLE</text>
+</svg>
