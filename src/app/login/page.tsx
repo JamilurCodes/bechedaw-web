@@ -6,6 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { ArrowRight, LockKeyhole, ShieldCheck, Store, TriangleAlert } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { dashboardHomeForRole, safeNextPath } from "@/lib/navigation";
+import { oauthErrorMessage } from "@/lib/oauth";
+import GoogleAuthButton from "@/components/GoogleAuthButton";
 import { Alert, Button, Field, Input, PageLoader } from "@/components/ui";
 
 function LoginForm() {
@@ -17,7 +19,7 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => oauthErrorMessage(searchParams.get("error")));
   const [submitting, setSubmitting] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -54,6 +56,8 @@ function LoginForm() {
   }
 
   const registerHref = `/register${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ""}`;
+  const callbackURL = safeNext || "/dashboard";
+  const errorCallbackURL = safeNext ? `/login?next=${encodeURIComponent(safeNext)}` : "/login";
 
   return (
     <div className="container-page py-12">
@@ -110,7 +114,23 @@ function LoginForm() {
             </div>
           ) : null}
 
-          <form className="mt-6 space-y-4" onSubmit={onSubmit} noValidate>
+          <div className="mt-6">
+            <GoogleAuthButton
+              callbackURL={callbackURL}
+              errorCallbackURL={errorCallbackURL}
+              disabled={submitting}
+              onError={setError}
+            />
+          </div>
+          <div className="my-5 flex items-center gap-3" aria-hidden="true">
+            <span className="h-px flex-1 bg-stone-200" />
+            <span className="text-[11px] font-semibold tracking-[0.16em] text-stone-500 uppercase">
+              Or continue with
+            </span>
+            <span className="h-px flex-1 bg-stone-200" />
+          </div>
+
+          <form className="space-y-4" onSubmit={onSubmit} noValidate>
             <Field label="Email address" htmlFor="login-email" required>
               <Input
                 id="login-email"

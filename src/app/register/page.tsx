@@ -6,6 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { ArrowRight, Check, ShieldCheck, ShoppingBag, Store, TriangleAlert } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { safeNextPath } from "@/lib/navigation";
+import { oauthErrorMessage } from "@/lib/oauth";
+import GoogleAuthButton from "@/components/GoogleAuthButton";
 import { Button, Field, Input, PageLoader } from "@/components/ui";
 
 type Intent = "buy" | "sell";
@@ -30,7 +32,7 @@ function RegisterForm() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => oauthErrorMessage(searchParams.get("error")));
   const [submitting, setSubmitting] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -85,6 +87,10 @@ function RegisterForm() {
   }
 
   const loginHref = `/login${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ""}`;
+  const googleCallbackURL = intent === "sell" ? "/become-seller" : safeNext || "/dashboard";
+  const googleErrorParams = new URLSearchParams({ intent });
+  if (safeNext) googleErrorParams.set("next", safeNext);
+  const googleErrorCallbackURL = `/register?${googleErrorParams.toString()}`;
 
   return (
     <div className="container-page py-12">
@@ -182,6 +188,20 @@ function RegisterForm() {
                 </p>
               ) : null}
             </fieldset>
+
+            <GoogleAuthButton
+              callbackURL={googleCallbackURL}
+              errorCallbackURL={googleErrorCallbackURL}
+              disabled={submitting}
+              onError={setError}
+            />
+            <div className="flex items-center gap-3" aria-hidden="true">
+              <span className="h-px flex-1 bg-stone-200" />
+              <span className="text-[11px] font-semibold tracking-[0.16em] text-stone-500 uppercase">
+                Or continue with
+              </span>
+              <span className="h-px flex-1 bg-stone-200" />
+            </div>
 
             <Field label="Full name" htmlFor="register-name" required>
               <Input

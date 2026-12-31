@@ -16,6 +16,13 @@ function requiredEnv(name: string): string {
 
 const baseURL = (process.env.BETTER_AUTH_URL || "http://localhost:3000").replace(/\/+$/, "");
 const jwtAudience = process.env.JWT_AUDIENCE || "bechedaw-api";
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+const googleConfigured = Boolean(googleClientId && googleClientSecret);
+
+if (Boolean(googleClientId) !== Boolean(googleClientSecret)) {
+  console.warn("[auth] Google OAuth disabled: both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are required.");
+}
 
 function getMongoClient(): MongoClient {
   if (!globalForAuth.__bechedawMongoClient) {
@@ -53,6 +60,14 @@ export const auth = betterAuth({
     maxPasswordLength: 128,
     autoSignIn: true,
   },
+  socialProviders: googleConfigured
+    ? {
+        google: {
+          clientId: googleClientId!,
+          clientSecret: googleClientSecret!,
+        },
+      }
+    : undefined,
   user: {
     modelName: "users",
     additionalFields: {
@@ -67,7 +82,19 @@ export const auth = betterAuth({
     },
   },
   session: { modelName: "sessions" },
-  account: { modelName: "accounts" },
+  account: {
+    modelName: "accounts",
+    accountLinking: {
+      enabled: true,
+      // Keep Better Auth's default requireLocalEmailVerified gate (true) and
+      // do not mark Google as a trusted provider: implicit linking therefore
+      // requires both a verified Google email and a verified local email.
+      // Different-email and profile-overwrite linking stay disabled.
+      disableImplicitLinking: false,
+      allowDifferentEmails: false,
+      updateUserInfoOnLink: false,
+    },
+  },
   verification: { modelName: "verifications" },
   rateLimit: {
     enabled: true,
@@ -82,8 +109,14 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user) => {
-          const intent = (user as { signupIntent?: string }).signupIntent;
+        before: async (user, context) => {
+          // Only the email/password sign-up endpoint may request the legacy
+          // pending-seller account variant. OAuth profile or client data must
+          // never elevate a new Google user beyond the default buyer role.
+          const intent =
+            context?.path === "/sign-up/email"
+              ? (user as { signupIntent?: string }).signupIntent
+              : undefined;
           if (intent === "sell") {
             // Seller sign-up starts as an unapproved seller — admin approval is still required.
             return {
