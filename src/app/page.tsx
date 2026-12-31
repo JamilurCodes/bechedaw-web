@@ -15,8 +15,9 @@ import {
   Users,
 } from "lucide-react";
 import ListingCard from "@/components/ListingCard";
+import { Reveal } from "@/components/MotionPrimitives";
 import { buttonClasses, SectionHeading } from "@/components/ui";
-import { serverGet } from "@/lib/server-api";
+import { serverGetResult, unwrapServerResult } from "@/lib/server-api";
 import type { Category, Listing, ListingPage, Review } from "@/lib/types";
 import { timeAgo } from "@/lib/format";
 
@@ -31,28 +32,24 @@ type HomeData = {
 };
 
 async function loadHome(): Promise<HomeData> {
-  const [categoryData, featuredPage, latest, popularPage, recent] = await Promise.all([
-    serverGet<{ categories: Category[] }>("/categories", { categories: [] }),
-    serverGet<ListingPage>("/listings?featured=true&limit=4&sort=newest", {
-      items: [],
-      meta: { page: 1, pageSize: 4, total: 0, totalPages: 0, hasPrev: false, hasNext: false },
-    }),
-    serverGet<ListingPage>("/listings?limit=8&sort=newest", {
-      items: [],
-      meta: { page: 1, pageSize: 8, total: 0, totalPages: 0, hasPrev: false, hasNext: false },
-    }),
-    serverGet<ListingPage>("/listings?limit=4&sort=popular", {
-      items: [],
-      meta: { page: 1, pageSize: 4, total: 0, totalPages: 0, hasPrev: false, hasNext: false },
-    }),
-    serverGet<{ reviews: Review[] }>("/reviews/recent?limit=3", { reviews: [] }),
+  const [categoryResult, featuredResult, latestResult, popularResult, reviewsResult] = await Promise.all([
+    serverGetResult<{ categories: Category[] }>("/categories"),
+    serverGetResult<ListingPage>("/listings?featured=true&limit=4&sort=newest"),
+    serverGetResult<ListingPage>("/listings?limit=8&sort=newest"),
+    serverGetResult<ListingPage>("/listings?limit=4&sort=popular"),
+    serverGetResult<{ reviews: Review[] }>("/reviews/recent?limit=3"),
   ]);
+  const categoryData = unwrapServerResult(categoryResult);
+  const featuredPage = unwrapServerResult(featuredResult);
+  const latest = unwrapServerResult(latestResult);
+  const popularPage = unwrapServerResult(popularResult);
+  const recent = unwrapServerResult(reviewsResult);
   return {
     categories: Array.isArray(categoryData?.categories) ? categoryData.categories : [],
-    featured: featuredPage.items,
+    featured: Array.isArray(featuredPage?.items) ? featuredPage.items : [],
     latest,
-    popular: popularPage.items,
-    reviews: recent.reviews,
+    popular: Array.isArray(popularPage?.items) ? popularPage.items : [],
+    reviews: Array.isArray(recent?.reviews) ? recent.reviews : [],
   };
 }
 
@@ -77,7 +74,7 @@ export default async function HomePage() {
           className="pointer-events-none absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-brand-400/20 blur-3xl"
         />
         <div className="container-page relative grid items-center gap-12 py-16 lg:grid-cols-[1.15fr_0.85fr] lg:py-24">
-          <div className="animate-fade-up">
+          <Reveal immediate>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-brand-50">
               <Sparkles className="h-3.5 w-3.5 text-accent-300" aria-hidden />
               Community marketplace for pre-owned goods
@@ -166,9 +163,9 @@ export default async function HomePage() {
                 </dd>
               </div>
             </dl>
-          </div>
+          </Reveal>
 
-          <div className="relative hidden lg:block">
+          <Reveal immediate delay={0.12} className="relative hidden lg:block">
             {spotlight.length > 0 ? (
               <div className="relative mx-auto max-w-sm">
                 <div className="absolute -top-5 -left-6 z-10 flex items-center gap-2 rounded-2xl border border-white/15 bg-white/95 px-3.5 py-2.5 text-xs font-semibold text-brand-900 shadow-xl backdrop-blur">
@@ -211,7 +208,7 @@ export default async function HomePage() {
                 </Link>
               </div>
             )}
-          </div>
+          </Reveal>
         </div>
       </section>
 
@@ -250,22 +247,23 @@ export default async function HomePage() {
         />
         {categoryRail.length > 0 ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {categoryRail.map((category) => (
-              <Link
-                key={category.id}
-                href={`/categories/${category.slug}`}
-                className="group card flex items-center gap-3.5 p-4 transition hover:-translate-y-0.5 hover:border-brand-200"
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 font-display text-lg font-semibold text-brand-700 transition group-hover:bg-brand-700 group-hover:text-white">
-                  {category.name.charAt(0)}
-                </span>
-                <div className="min-w-0">
-                  <h3 className="truncate font-semibold text-stone-900 group-hover:text-brand-800">{category.name}</h3>
-                  <p className="text-xs text-stone-500">
-                    {category.listingCount ?? 0} listing{category.listingCount === 1 ? "" : "s"}
-                  </p>
-                </div>
-              </Link>
+            {categoryRail.map((category, index) => (
+              <Reveal key={category.id} delay={index * 0.05} className="h-full">
+                <Link
+                  href={`/categories/${category.slug}`}
+                  className="group card flex h-full items-center gap-3.5 p-4 transition hover:-translate-y-0.5 hover:border-brand-200"
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 font-display text-lg font-semibold text-brand-700 transition group-hover:bg-brand-700 group-hover:text-white">
+                    {category.name.charAt(0)}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="truncate font-semibold text-stone-900 group-hover:text-brand-800">{category.name}</h3>
+                    <p className="text-xs text-stone-500">
+                      {category.listingCount ?? 0} listing{category.listingCount === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                </Link>
+              </Reveal>
             ))}
           </div>
         ) : (
@@ -290,8 +288,10 @@ export default async function HomePage() {
           />
           {latest.items.length > 0 ? (
             <div className={`grid gap-5 sm:grid-cols-2 lg:grid-cols-4 ${featured.length ? "lg:grid-cols-4" : ""}`}>
-              {(featured.length ? featured : latest.items.slice(0, 4)).map((listing) => (
-                <ListingCard key={listing.id} listing={listing} />
+              {(featured.length ? featured : latest.items.slice(0, 4)).map((listing, index) => (
+                <Reveal key={listing.id} delay={index * 0.06} className="h-full">
+                  <ListingCard listing={listing} />
+                </Reveal>
               ))}
             </div>
           ) : (
@@ -342,15 +342,17 @@ export default async function HomePage() {
               title: "Receive & review",
               text: "The seller ships your item, you confirm delivery in your dashboard, and then leave a review for the community.",
             },
-          ].map((item) => (
-            <div key={item.step} className="card relative overflow-hidden p-6">
-              <span className="absolute top-5 right-5 font-display text-4xl font-semibold text-brand-100">{item.step}</span>
-              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-700 text-white">
-                <item.icon className="h-6 w-6" aria-hidden />
-              </span>
-              <h3 className="mt-5 font-display text-xl font-semibold text-stone-900">{item.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-stone-600">{item.text}</p>
-            </div>
+          ].map((item, index) => (
+            <Reveal key={item.step} delay={index * 0.07} className="h-full">
+              <div className="card relative h-full overflow-hidden p-6">
+                <span className="absolute top-5 right-5 font-display text-4xl font-semibold text-brand-100">{item.step}</span>
+                <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-700 text-white">
+                  <item.icon className="h-6 w-6" aria-hidden />
+                </span>
+                <h3 className="mt-5 font-display text-xl font-semibold text-stone-900">{item.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-stone-600">{item.text}</p>
+              </div>
+            </Reveal>
           ))}
         </div>
       </section>
@@ -384,12 +386,14 @@ export default async function HomePage() {
               { icon: MessageSquareQuote, title: "Community reviews", text: "Only buyers with delivered, paid orders can review a purchase — one review per order." },
               { icon: Bot, title: "Bechedaw Assistant", text: "A Gemini-powered helper that searches live listings and never invents products." },
               { icon: Users, title: "Sellers can buy too", text: "One account for selling and shopping, with separate buyer and seller dashboards." },
-            ].map((item) => (
-              <div key={item.title} className="rounded-2xl border border-stone-200 bg-cream p-5">
-                <item.icon className="h-6 w-6 text-brand-700" aria-hidden />
-                <h3 className="mt-3 font-semibold text-stone-900">{item.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-stone-600">{item.text}</p>
-              </div>
+            ].map((item, index) => (
+              <Reveal key={item.title} delay={index * 0.05} className="h-full">
+                <div className="h-full rounded-2xl border border-stone-200 bg-cream p-5">
+                  <item.icon className="h-6 w-6 text-brand-700" aria-hidden />
+                  <h3 className="mt-3 font-semibold text-stone-900">{item.title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-stone-600">{item.text}</p>
+                </div>
+              </Reveal>
             ))}
           </div>
         </div>
@@ -409,8 +413,10 @@ export default async function HomePage() {
             }
           />
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {popularItems.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
+            {popularItems.map((listing, index) => (
+              <Reveal key={listing.id} delay={index * 0.06} className="h-full">
+                <ListingCard listing={listing} />
+              </Reveal>
             ))}
           </div>
         </section>
@@ -426,8 +432,9 @@ export default async function HomePage() {
               description="Only buyers with a delivered, paid order can leave a review."
             />
             <div className="grid gap-5 md:grid-cols-3">
-              {reviews.map((review) => (
-                <figure key={review.id} className="card flex h-full flex-col p-6">
+              {reviews.map((review, index) => (
+                <Reveal key={review.id} delay={index * 0.07} className="h-full">
+                <figure className="card flex h-full flex-col p-6">
                   <div className="flex items-center gap-1" aria-label={`${review.rating} out of 5 stars`}>
                     {Array.from({ length: 5 }).map((_, i) => (
                       <Star
@@ -453,6 +460,7 @@ export default async function HomePage() {
                     ) : null}
                   </figcaption>
                 </figure>
+                </Reveal>
               ))}
             </div>
           </div>

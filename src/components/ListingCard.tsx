@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { motion } from "motion/react";
 import { BadgeCheck, MapPin, Star } from "lucide-react";
 import SafeImage from "./SafeImage";
 import { Badge } from "./ui";
@@ -9,7 +12,12 @@ export default function ListingCard({ listing, compact = false }: { listing: Lis
   const image = listing.images?.[0];
   const sold = listing.status === "sold";
   return (
-    <article className="group card flex h-full flex-col overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-pop)]">
+    <motion.article
+      whileHover={{ y: -4 }}
+      whileTap={{ scale: 0.99 }}
+      transition={{ type: "spring", stiffness: 380, damping: 28 }}
+      className="group card flex h-full flex-col overflow-hidden transition-shadow duration-200 hover:shadow-[var(--shadow-pop)]"
+    >
       <Link href={`/listings/${listing.id}`} className="relative block aspect-[4/3] overflow-hidden bg-stone-100">
         <SafeImage
           src={image}
@@ -70,6 +78,6 @@ export default function ListingCard({ listing, compact = false }: { listing: Lis
           )}
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 }

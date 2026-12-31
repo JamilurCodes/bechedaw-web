@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight, FolderOpen } from "lucide-react";
 import SafeImage from "@/components/SafeImage";
 import { EmptyState } from "@/components/ui";
-import { serverGet } from "@/lib/server-api";
+import { serverGetResult, unwrapServerResult } from "@/lib/server-api";
 import type { Category } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CategoriesPage() {
-  const categoryData = await serverGet<{ categories: Category[] }>("/categories", { categories: [] });
+  const categoryData = unwrapServerResult(await serverGetResult<{ categories: Category[] }>("/categories"));
   const categories = Array.isArray(categoryData?.categories) ? categoryData.categories : [];
   return (
     <div className="container-page py-10">

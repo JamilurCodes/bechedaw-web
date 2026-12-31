@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import ListingBrowser from "@/components/ListingBrowser";
 import { PageLoader } from "@/components/ui";
-import { serverGet } from "@/lib/server-api";
+import { serverGetResult, unwrapServerResult } from "@/lib/server-api";
 import type { Category, ListingFacets } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -14,10 +14,12 @@ export const metadata: Metadata = {
 };
 
 export default async function ListingsPage() {
-  const [categoryData, facets] = await Promise.all([
-    serverGet<{ categories: Category[] }>("/categories", { categories: [] }),
-    serverGet<ListingFacets | null>("/listings/facets", null),
+  const [categoryResult, facetsResult] = await Promise.all([
+    serverGetResult<{ categories: Category[] }>("/categories"),
+    serverGetResult<ListingFacets>("/listings/facets"),
   ]);
+  const categoryData = unwrapServerResult(categoryResult);
+  const facets = unwrapServerResult(facetsResult);
   const categories = Array.isArray(categoryData?.categories) ? categoryData.categories : [];
 
   return (

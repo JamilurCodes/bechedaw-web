@@ -172,8 +172,12 @@ function LoginForm() {
           </form>
 
           <p className="mt-6 rounded-xl bg-cream px-4 py-3 text-xs leading-relaxed text-stone-600">
-            Having trouble signing in? Make sure you&apos;re using the email and password you registered with. Demo
-            accounts for local development are listed in the project README.
+            Having trouble signing in? Make sure you&apos;re using the email and password you registered with. If you
+            created your account with Google, use the Google button above. Still stuck?{" "}
+            <Link href="/contact" className="font-semibold text-brand-700 hover:underline">
+              Contact support
+            </Link>
+            .
           </p>
         </div>
       </div>

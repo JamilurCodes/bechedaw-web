@@ -1,17 +1,10 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
-import DashboardShell, { type ShellNavItem } from "@/components/DashboardShell";
+import DashboardShell from "@/components/DashboardShell";
+import { dashboardNavFor, dashboardRoleLabel } from "@/lib/dashboard-nav";
 import { requireUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
-
-const NAV: ShellNavItem[] = [
-  { href: "/dashboard/seller", label: "Overview", icon: "overview", exact: true },
-  { href: "/dashboard/seller/listings", label: "My Listings", icon: "listings" },
-  { href: "/dashboard/seller/sales", label: "Sales", icon: "sales" },
-  { href: "/dashboard/seller/purchases", label: "My Purchases", icon: "purchases" },
-  { href: "/dashboard/seller/profile", label: "Profile Settings", icon: "profile" },
-];
 
 /**
  * Independent server-side guard for the approved-seller area.
@@ -26,8 +19,8 @@ export default async function ApprovedSellerLayout({ children }: { children: Rea
 
   return (
     <DashboardShell
-      nav={NAV}
-      user={{ name: user.name, email: user.email, image: user.image || null, roleLabel: "Approved seller" }}
+      nav={dashboardNavFor(user)}
+      user={{ name: user.name, email: user.email, image: user.image || null, roleLabel: dashboardRoleLabel(user) }}
     >
       {children}
     </DashboardShell>

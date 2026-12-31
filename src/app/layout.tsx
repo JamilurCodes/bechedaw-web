@@ -3,6 +3,7 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AssistantWidget from "@/components/AssistantWidget";
+import MotionProvider from "@/components/MotionProvider";
 import { ToastProvider } from "@/components/toast";
 
 export const metadata: Metadata = {
@@ -31,12 +32,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col antialiased">
-        <ToastProvider>
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
-          <AssistantWidget />
-        </ToastProvider>
+        <MotionProvider>
+          <ToastProvider>
+            <Navbar />
+            <main className="flex-1">{children}</main>
+            <Footer />
+            <AssistantWidget />
+          </ToastProvider>
+        </MotionProvider>
       </body>
     </html>
   );

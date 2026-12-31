@@ -17,7 +17,7 @@ import BuyNowPanel from "@/components/BuyNowPanel";
 import WishlistButton from "@/components/WishlistButton";
 import ListingCard from "@/components/ListingCard";
 import { Badge, StatusBadge } from "@/components/ui";
-import { serverGet, serverGetOptional } from "@/lib/server-api";
+import { serverGetOptional, serverGetResult } from "@/lib/server-api";
 import { CONDITION_LABELS, formatDate, formatMoney, statusLabel, timeAgo } from "@/lib/format";
 import type { Listing, ListingPage, ListingReviews } from "@/lib/types";
 
@@ -27,9 +27,10 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const data = await serverGetOptional<{ listing: Listing }>(`/listings/${encodeURIComponent(id)}`);
-  if (!data?.listing) return { title: "Listing not found" };
-  const listing = data.listing;
+  const result = await serverGetResult<{ listing: Listing }>(`/listings/${encodeURIComponent(id)}`);
+  if (!result.ok) return { title: result.reason === "not-found" ? "Listing not found" : "Listing" };
+  const listing = result.data.listing;
+  if (!listing) return { title: "Listing not found" };
   return {
     title: listing.title,
     description: listing.description.slice(0, 160),
@@ -57,23 +58,25 @@ function Stars({ rating, className = "h-4 w-4" }: { rating: number; className?: 
 
 export default async function ListingDetailPage({ params }: Props) {
   const { id } = await params;
-  const data = await serverGetOptional<{ listing: Listing }>(`/listings/${encodeURIComponent(id)}`);
-  const listing = data?.listing;
+  const result = await serverGetResult<{ listing: Listing }>(`/listings/${encodeURIComponent(id)}`);
+  if (!result.ok) {
+    if (result.reason === "not-found") notFound();
+    throw new Error(result.message);
+  }
+  const listing = result.data.listing;
   if (!listing) notFound();
 
   const [reviews, related] = await Promise.all([
-    serverGet<ListingReviews>(`/listings/${listing.id}/reviews?limit=5`, {
-      items: [],
-      summary: { average: 0, count: 0 },
-      meta: { page: 1, pageSize: 5, total: 0, totalPages: 0, hasPrev: false, hasNext: false },
-    }),
+    serverGetOptional<ListingReviews>(`/listings/${listing.id}/reviews?limit=5`),
     listing.category
-      ? serverGet<ListingPage>(`/listings?category=${listing.category.slug}&limit=4&sort=newest`, {
-          items: [],
-          meta: { page: 1, pageSize: 4, total: 0, totalPages: 0, hasPrev: false, hasNext: false },
-        })
+      ? serverGetOptional<ListingPage>(`/listings?category=${listing.category.slug}&limit=4&sort=newest`)
       : Promise.resolve(null),
   ]);
+  const reviewData: ListingReviews = reviews || {
+    items: [],
+    summary: { average: 0, count: 0 },
+    meta: { page: 1, pageSize: 5, total: 0, totalPages: 0, hasPrev: false, hasNext: false },
+  };
   const relatedItems = (related?.items || []).filter((item) => item.id !== listing.id).slice(0, 4);
 
   return (
@@ -186,23 +189,23 @@ export default async function ListingDetailPage({ params }: Props) {
                   Only buyers with a delivered, paid order for this listing can leave a review.
                 </p>
               </div>
-              {reviews.summary.count > 0 ? (
+              {reviewData.summary.count > 0 ? (
                 <div className="flex items-center gap-2 rounded-xl bg-cream px-4 py-2.5">
-                  <Stars rating={reviews.summary.average} />
-                  <span className="font-semibold text-stone-900">{reviews.summary.average.toFixed(1)}</span>
-                  <span className="text-sm text-stone-500">({reviews.summary.count})</span>
+                  <Stars rating={reviewData.summary.average} />
+                  <span className="font-semibold text-stone-900">{reviewData.summary.average.toFixed(1)}</span>
+                  <span className="text-sm text-stone-500">({reviewData.summary.count})</span>
                 </div>
               ) : null}
             </div>
 
-            {reviews.items.length === 0 ? (
+            {reviewData.items.length === 0 ? (
               <div className="mt-5 flex items-center gap-3 rounded-xl border border-dashed border-stone-300 px-4 py-6 text-sm text-stone-600">
                 <MessageSquareQuote className="h-5 w-5 shrink-0 text-stone-400" aria-hidden />
                 No reviews yet. Reviews appear here after buyers confirm delivery.
               </div>
             ) : (
               <ul className="mt-5 divide-y divide-stone-100">
-                {reviews.items.map((review) => (
+                {reviewData.items.map((review) => (
                   <li key={review.id} className="py-5 first:pt-0 last:pb-0">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
@@ -223,9 +226,9 @@ export default async function ListingDetailPage({ params }: Props) {
                 ))}
               </ul>
             )}
-            {reviews.meta.total > reviews.items.length ? (
+            {reviewData.meta.total > reviewData.items.length ? (
               <p className="mt-4 text-sm text-stone-500">
-                Showing {reviews.items.length} of {reviews.meta.total} reviews.
+                Showing {reviewData.items.length} of {reviewData.meta.total} reviewData.
               </p>
             ) : null}
           </section>

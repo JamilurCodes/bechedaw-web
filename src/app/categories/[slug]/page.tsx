@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import ListingBrowser from "@/components/ListingBrowser";
 import { PageLoader } from "@/components/ui";
-import { serverGet, serverGetOptional } from "@/lib/server-api";
+import { serverGetResult, unwrapServerResult } from "@/lib/server-api";
 import type { Category, ListingFacets } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -14,23 +14,31 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const data = await serverGetOptional<{ category: Category }>(`/categories/${encodeURIComponent(slug)}`);
-  if (!data?.category) return { title: "Category not found" };
+  const result = await serverGetResult<{ category: Category }>(`/categories/${encodeURIComponent(slug)}`);
+  if (!result.ok) return { title: result.reason === "not-found" ? "Category not found" : "Category" };
+  const category = result.data.category;
+  if (!category) return { title: "Category not found" };
   return {
-    title: data.category.name,
-    description: data.category.description || `Browse ${data.category.name} listings on Bechedaw.com.`,
+    title: category.name,
+    description: category.description || `Browse ${category.name} listings on Bechedaw.com.`,
   };
 }
 
 export default async function CategoryDetailPage({ params }: Props) {
   const { slug } = await params;
-  const [categoryData, categoryList, facets] = await Promise.all([
-    serverGetOptional<{ category: Category }>(`/categories/${encodeURIComponent(slug)}`),
-    serverGet<{ categories: Category[] }>("/categories", { categories: [] }),
-    serverGet<ListingFacets | null>("/listings/facets", null),
+  const [categoryResult, categoryListResult, facetsResult] = await Promise.all([
+    serverGetResult<{ category: Category }>(`/categories/${encodeURIComponent(slug)}`),
+    serverGetResult<{ categories: Category[] }>("/categories"),
+    serverGetResult<ListingFacets>("/listings/facets"),
   ]);
+  if (!categoryResult.ok) {
+    if (categoryResult.reason === "not-found") notFound();
+    throw new Error(categoryResult.message);
+  }
+  const categoryList = unwrapServerResult(categoryListResult);
+  const facets = unwrapServerResult(facetsResult);
   const categories = Array.isArray(categoryList?.categories) ? categoryList.categories : [];
-  const category = categoryData?.category;
+  const category = categoryResult.data.category;
   if (!category) notFound();
 
   return (

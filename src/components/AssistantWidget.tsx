@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
 import { Bot, MapPin, Send, Sparkles, X } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
@@ -105,10 +106,16 @@ export default function AssistantWidget() {
         <span className="hidden sm:inline">{open ? "Close" : "Ask Bechedaw"}</span>
       </button>
 
-      {open ? (
-        <section
+      <AnimatePresence>
+        {open ? (
+        <motion.section
+          key="assistant-panel"
           aria-label="Bechedaw Assistant"
-          className="fixed inset-x-3 bottom-20 z-[65] flex max-h-[72vh] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-[var(--shadow-pop)] animate-fade-up sm:inset-x-auto sm:right-6 sm:bottom-24 sm:h-[560px] sm:w-[400px]"
+          initial={{ opacity: 0, y: 18, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 14, scale: 0.97 }}
+          transition={{ type: "spring", stiffness: 340, damping: 30 }}
+          className="fixed inset-x-3 bottom-20 z-[65] flex max-h-[72vh] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-[var(--shadow-pop)] sm:inset-x-auto sm:right-6 sm:bottom-24 sm:h-[560px] sm:w-[400px]"
         >
           <header className="flex items-center gap-3 border-b border-stone-100 bg-brand-800 px-4 py-3.5 text-white">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15">
@@ -186,9 +193,14 @@ export default function AssistantWidget() {
             {loading ? (
               <div className="flex justify-start">
                 <div className="flex items-center gap-2 rounded-2xl rounded-bl-md border border-stone-200 bg-white px-3.5 py-2.5 text-sm text-stone-500">
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-brand-500 [animation-delay:-0.2s]" />
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-brand-500 [animation-delay:-0.1s]" />
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-brand-500" />
+                  {[0, 1, 2].map((dot) => (
+                    <motion.span
+                      key={dot}
+                      className="h-2 w-2 rounded-full bg-brand-500"
+                      animate={{ y: [0, -4, 0], opacity: [1, 0.45, 1] }}
+                      transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut", delay: dot * 0.12 }}
+                    />
+                  ))}
                   <span className="ml-1">Searching listings…</span>
                 </div>
               </div>
@@ -243,8 +255,9 @@ export default function AssistantWidget() {
               <Send className="h-4 w-4" aria-hidden />
             </button>
           </form>
-        </section>
-      ) : null}
+        </motion.section>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

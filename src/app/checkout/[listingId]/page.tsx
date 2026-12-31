@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ChevronRight, LockKeyhole } from "lucide-react";
 import CheckoutForm from "@/components/CheckoutForm";
 import { requireUser } from "@/lib/session";
-import { serverGetOptional } from "@/lib/server-api";
+import { serverGetResult } from "@/lib/server-api";
 import type { Listing } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +17,12 @@ export const metadata: Metadata = {
 export default async function CheckoutPage({ params }: { params: Promise<{ listingId: string }> }) {
   const { listingId } = await params;
   const user = await requireUser(`/checkout/${listingId}`);
-  const data = await serverGetOptional<{ listing: Listing }>(`/listings/${encodeURIComponent(listingId)}`);
-  const listing = data?.listing;
+  const result = await serverGetResult<{ listing: Listing }>(`/listings/${encodeURIComponent(listingId)}`);
+  if (!result.ok) {
+    if (result.reason === "not-found") notFound();
+    throw new Error(result.message);
+  }
+  const listing = result.data.listing;
   if (!listing) notFound();
 
   return (

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import {
   Bell,
   ChevronDown,
@@ -195,11 +196,11 @@ export default function Navbar() {
           })}
         </nav>
 
-        <div className="hidden min-w-0 flex-1 justify-end md:flex md:max-w-[230px] lg:max-w-[200px] xl:max-w-[260px]">
+        <div className="hidden min-w-0 flex-1 justify-end lg:flex lg:max-w-[200px] xl:max-w-[260px]">
           {searchForm("navbar-search", "w-full")}
         </div>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2 lg:flex">
           {!signedIn && !isPending ? (
             <>
               <Link href="/login" className={buttonClasses("ghost", "sm")}>
@@ -259,10 +260,16 @@ export default function Navbar() {
                   </span>
                   <ChevronDown className="h-4 w-4 text-stone-500" aria-hidden />
                 </button>
-                {userMenuOpen ? (
-                  <div
+                <AnimatePresence>
+                  {userMenuOpen ? (
+                  <motion.div
+                    key="account-menu"
                     role="menu"
-                    className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-stone-200 bg-white py-1.5 shadow-[var(--shadow-pop)] animate-fade-in"
+                    initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                    transition={{ duration: 0.16, ease: "easeOut" }}
+                    className="absolute right-0 mt-2 w-64 origin-top-right overflow-hidden rounded-xl border border-stone-200 bg-white py-1.5 shadow-[var(--shadow-pop)]"
                   >
                     <div className="border-b border-stone-100 px-4 py-2.5">
                       <p className="truncate text-sm font-semibold text-stone-900">{user.name}</p>
@@ -311,8 +318,9 @@ export default function Navbar() {
                     >
                       <LogOut className="h-4 w-4" aria-hidden /> {signingOut ? "Signing out…" : "Logout"}
                     </button>
-                  </div>
-                ) : null}
+                  </motion.div>
+                  ) : null}
+                </AnimatePresence>
               </div>
             </>
           ) : null}
@@ -320,7 +328,7 @@ export default function Navbar() {
 
         <button
           type="button"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-stone-700 transition hover:bg-stone-100 md:hidden"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-stone-700 transition hover:bg-stone-100 lg:hidden"
           onClick={() => setMenuOpen((open) => !open)}
           aria-label={menuOpen ? "Close menu" : "Open menu"}
           aria-expanded={menuOpen}
@@ -329,9 +337,17 @@ export default function Navbar() {
         </button>
       </div>
 
-      {menuOpen ? (
-        <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-stone-200 bg-cream md:hidden">
-          <div className="container-page flex flex-col gap-1 py-3">
+      <AnimatePresence>
+        {menuOpen ? (
+        <motion.div
+          key="mobile-menu"
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: "auto" }}
+          exit={{ opacity: 0, height: 0 }}
+          transition={{ duration: 0.2, ease: "easeOut" }}
+          className="overflow-hidden border-t border-stone-200 bg-cream lg:hidden"
+        >
+          <div className="container-page flex max-h-[calc(100vh-4rem)] flex-col gap-1 overflow-y-auto py-3">
             {searchForm("navbar-search-mobile", "mb-2")}
             {PUBLIC_LINKS.map((link) => (
               <Link
@@ -402,8 +418,9 @@ export default function Navbar() {
               </div>
             )}
           </div>
-        </div>
-      ) : null}
+        </motion.div>
+        ) : null}
+      </AnimatePresence>
     </header>
   );
 }
