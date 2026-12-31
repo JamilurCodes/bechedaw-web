@@ -1,36 +1,119 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bechedaw.com — Web Client
 
-## Getting Started
+Next.js 16 App Router frontend for Bechedaw.com, a community marketplace for buying and selling pre-owned goods. This package owns the browser UI, hosted Better Auth endpoints, and the `/api/backend/*` proxy rewrite to the sibling Express API in `../api`.
 
-First, run the development server:
+See the root [`README.md`](../README.md) for full project setup and architecture notes, and [`docs/API_REFERENCE.md`](../docs/API_REFERENCE.md) for Express routes.
+
+## Requirements
+
+- Node.js 22+ and npm
+- The Express API running (default `http://localhost:8000`)
+- The same MongoDB database and Better Auth/JWT configuration as `../api`
+
+## Setup
+
+1. Copy `.env.example` to `.env` or `.env.local` and fill in local values matching `../api/.env`:
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+2. Install dependencies from this directory:
+
+   ```bash
+   npm ci
+   ```
+
+3. Start the API from `../api`, then start this app:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open `http://localhost:3000`. In development, the Next rewrite maps `/api/backend/*` to `${API_URL}/api/*`.
+
+## Environment variables
+
+| Name | Required | Purpose |
+| --- | --- | --- |
+| `MONGODB_URI` | Yes | Shared MongoDB deployment used by Better Auth |
+| `DB_NAME` | Yes | Database name (fallback `MONGODB_DB_NAME`) |
+| `BETTER_AUTH_URL` | Yes | Public origin of this Next app, e.g. `http://localhost:3000`; used for JWT issuer/JWKS and OAuth callbacks |
+| `BETTER_AUTH_SECRET` | Yes | Secret used by Better Auth; generate a unique value for each environment |
+| `JWT_AUDIENCE` | No | JWT audience; keep consistent with API (`bechedaw-api` by default) |
+| `API_URL` | No | Server-only Express origin for the `/api/backend` rewrite (default `http://localhost:8000`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No | Server-only Google OAuth credentials; Google sign-in is enabled only when both are set |
+| `GEMINI_MODEL`, `CHATBOT_REQUIRE_AUTH` | No | Optional browser config hints; the Gemini key stays server-side in `../api` |
+
+Never expose `API_URL`, `BETTER_AUTH_SECRET`, Google secrets, or provider keys through `NEXT_PUBLIC_*`. `.env` files are local secrets and must not be committed.
+
+## Scripts
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start Next.js development server |
+| `npm run build` | Create a production build |
+| `npm start` | Serve the production build |
+| `npm run lint` | ESLint |
+| `npx next typegen` | Generate Next.js route types |
+| `npx tsc --noEmit` | TypeScript check (run after `next typegen`) |
+
+Recommended verification order:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npx next typegen
+npx tsc --noEmit
+npm run lint
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+There is no client-side test script in this package; API integration tests live in `../api`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Next.js `16.5.3` (App Router, `dynamic = "force-dynamic"` for live/auth pages), React `19.3.1`, TypeScript
+- Tailwind CSS v4 via `@tailwindcss/turbopack` with theme tokens in `src/app/globals.css` (no `tailwind.config`)
+- Better Auth `1.7.32` + `@better-auth/mongo-adapter` hosted at `src/app/api/auth/[...all]/route.ts`
+- Motion (`motion/react`) for hero reveals, scroll reveals, card hover/tap, menus, dialogs, and assistant transitions
+- `lucide-react` icons
 
-## Learn More
+## Source layout
 
-To learn more about Next.js, take a look at the following resources:
+- `src/app/` — App Router pages, layouts, and auth handlers
+  - `page.tsx` — homepage; public data is fetched server-side
+  - `listings/`, `categories/` — catalog browsing and detail pages
+  - `checkout/[listingId]/` — protected checkout page
+  - `contact/` — contact page with the live contact form
+  - `login/`, `register/` — email/password and optional Google sign-in
+  - `dashboard/` — role dashboards (`admin`, `user`, approved `seller`), notifications, profile, orders, listings, reviews
+  - `error.tsx` — route-level error UI with retry (`reset`) and safe home link
+- `src/components/` — shared client and server UI (`Navbar`, `ListingCard`, `Modal`, `AssistantWidget`, `DashboardShell`, `MotionProvider`, `MotionPrimitives`, etc.)
+- `src/lib/` — API clients, auth/session helpers, server data fetching, formatting, types, navigation helpers
+- `src/proxy.js` — Next.js 16 proxy (formerly middleware) for route protection
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Architecture notes
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Browser API calls:** use `apiFetch` / `apiDownload` from `src/lib/api.ts`. Requests go to same-origin `/api/backend/*`, rewritten in `next.config.ts` to `${API_URL}/api/*`. A short-lived JWT is fetched from `/api/auth/token` and cached in memory only; it is never stored in `localStorage`. Payment/API errors never clear the Better Auth session.
+- **Server-side public fetches:** `src/lib/server-api.ts` exports `serverGetResult` (plus `unwrapServerResult` and `serverGetOptional`). Results distinguish a genuine `404` (`reason: "not-found"`) from timeouts, network failures, malformed responses, and `5xx` (`reason: "unavailable"`). Listing detail, category detail, checkout, homepage, and listings pages render `notFound()` only for real 404s and otherwise surface the route error state with retry instead of showing empty fallbacks as if data did not exist.
+- **Auth layering:**
+  1. `src/proxy.js` redirects signed-out visitors on private routes, handles role/seller-status gates, rewrites auth lookup failures to `/session-error` without clearing cookies, and clears stale cookies only for definite signed-out responses.
+  2. Server layouts/pages call `requireUser` from `src/lib/session.ts`; role dashboards enforce role/seller status.
+  3. Express verifies the JWT and loads the live MongoDB user before authorizing. Frontend role visibility is not an authorization boundary.
+- **Google OAuth:** optional; enabled only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are both set. Better Auth owns `${BETTER_AUTH_URL}/api/auth/callback/google`; there is no custom callback route. OAuth-created users remain `role: "user"`, email sign-up with `signupIntent: "sell"` starts `role: "seller"` with `sellerStatus: "pending"`, and account linking is conservative (no trusted providers, no different-email linking, no profile overwrite on link). Real Google browser consent is an external step not covered by local automated tests.
+- **Custom `useSession`:** use `src/lib/auth-client.ts` (not Better Auth's generated hook). Dispatch the `window` event `bechedaw:auth-changed` after auth mutations, and call `clearAuthTokenCache()` as needed.
+- **Money formatting:** amounts are stored as integer minor units with currency; the API exposes both `priceMinor` and derived major-unit `price`. Use `formatMinor` for `*Minor` fields and `formatMoney` for major-unit fields in `src/lib/format.ts` (do not divide twice).
+- **Notifications:** `/dashboard/notifications` renders inside `DashboardShell` using the same role-aware navigation (`src/lib/dashboard-nav.ts`) as the role dashboards; every role sidebar includes a Notifications link, and the Navbar badge/list refresh via the `bechedaw:notifications-changed` event.
+- **Motion & reduced motion:** `MotionProvider` wraps the app in `MotionConfig reducedMotion="user"`. `MotionPrimitives.Reveal` provides scroll/hero reveals for Server Components while keeping server boundaries intact; `ListingCard`, `Navbar`, `Modal`, and `AssistantWidget` animate hover/tap, menus, dialogs, panel transitions, and loading dots. CSS also includes a `prefers-reduced-motion` fallback.
+- **Contact form:** `ContactForm` posts to the Express `POST /api/contact` endpoint (via `/api/backend/contact`) with client validation and loading/error/success states. If SMTP is not configured on the API, the message is still stored server-side and the UI says email delivery is not configured rather than claiming an email was sent.
+- **Navbar breakpoints:** desktop navigation, search, and account controls share the `lg` breakpoint; the mobile/tablet menu button and panel are available below `lg`, so 768–1023px viewports always have a working navigation path.
+- **Login help text:** refers users to their registered email/password, Google sign-in if available, and the contact page; it does not point to nonexistent demo credentials in documentation.
 
-## Deploy on Vercel
+Preserve `reactCompiler`, `serverExternalPackages: ["mongodb", "better-auth"]`, the `/api/backend` rewrite, and the Tailwind v4 `@tailwindcss/turbopack` CSS rule in `next.config.ts` unless a task specifically requires changing them.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## External checks
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Local type checks, lint, and production builds do not verify live Google OAuth consent, real Stripe card payments, live Gemini responses, or SMTP delivery. Those require provider credentials and manual/browser verification.
+
+## Production notes
+
+Build this package with `npm run build` and serve it with `npm start` behind HTTPS. Set `BETTER_AUTH_URL` to the public HTTPS web origin, point `API_URL` to the private/reachable Express service, and use the same MongoDB database and JWT audience settings as `../api`. Do not deploy with local `.env` secrets or default test credentials.
