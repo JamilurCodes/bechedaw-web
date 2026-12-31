@@ -2,7 +2,7 @@
 
 Next.js 16 App Router frontend for Bechedaw.com, a community marketplace for buying and selling pre-owned goods. This package owns the browser UI, hosted Better Auth endpoints, and the `/api/backend/*` proxy rewrite to the sibling Express API in `../api`.
 
-See the root [`README.md`](../README.md) for full project setup and architecture notes, and [`docs/API_REFERENCE.md`](../docs/API_REFERENCE.md) for Express routes.
+This repository is self-contained for client setup. The companion Express API lives in the separate `bechedaw-api` repository (sibling `../api` in a combined workspace); its routes are documented in `../api/docs/API_REFERENCE.md` when both repositories are checked out side by side. The production deployment notes below cover hosting this client.
 
 ## Requirements
 
@@ -114,6 +114,19 @@ Preserve `reactCompiler`, `serverExternalPackages: ["mongodb", "better-auth"]`, 
 
 Local type checks, lint, and production builds do not verify live Google OAuth consent, real Stripe card payments, live Gemini responses, or SMTP delivery. Those require provider credentials and manual/browser verification.
 
-## Production notes
+## Production deployment
 
-Build this package with `npm run build` and serve it with `npm start` behind HTTPS. Set `BETTER_AUTH_URL` to the public HTTPS web origin, point `API_URL` to the private/reachable Express service, and use the same MongoDB database and JWT audience settings as `../api`. Do not deploy with local `.env` secrets or default test credentials.
+This is a Next.js server application (App Router with `force-dynamic` auth/dashboard pages and server-side `/api/backend` rewrites), not a purely static export. Use placeholders from your hosting provider; do not invent domains or commit production secrets.
+
+1. Deploy the companion API service first and confirm its HTTPS origin and `/api/health/ready` endpoint.
+2. Configure frontend environment variables from `.env.example`:
+   - Required: `MONGODB_URI`, `DB_NAME`, `BETTER_AUTH_URL=https://YOUR_WEB_DOMAIN`, `BETTER_AUTH_SECRET` (unique, high-entropy), `API_URL=https://YOUR_API_DOMAIN`, and `JWT_AUDIENCE` matching the API.
+   - Optional: `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` (both required to enable Google sign-in), `GEMINI_MODEL`, `CHATBOT_REQUIRE_AUTH`.
+   - Keep all secrets server-only; never expose them as `NEXT_PUBLIC_*`.
+3. Google OAuth: in Google Cloud Console create/configure a Web application OAuth client and register the exact callback `https://YOUR_WEB_DOMAIN/api/auth/callback/google`. Set `BETTER_AUTH_URL` to `https://YOUR_WEB_DOMAIN`; Better Auth owns the callback route, so do not add a custom callback route.
+4. Build with `npm ci` then `npm run build`; start with `npm start` behind HTTPS. Your host must supply Node.js 22+, a public HTTPS origin, and outbound access to the API origin, MongoDB, and Google (if OAuth is enabled).
+5. Set `BETTER_AUTH_URL`, `CLIENT_URL`, and `CORS_ORIGINS` on the API to the same public web origin. The browser only calls same-origin `/api/backend/*`; Next rewrites to `API_URL` server-side.
+6. Keep the same `MONGODB_URI` database as the API and use `JWT_AUDIENCE` consistently on both services. Do not run `npm run seed` against production.
+7. After deployment, verify `/`, `/api/auth/ok`, `/api/auth/jwks`, `/login`, `/contact`, and a protected dashboard route in a browser, then run the external acceptance plan with provider test credentials.
+
+Real Google browser consent, live Stripe payment/webhook delivery, live Gemini responses, SMTP delivery, and production hosting were not verified by local automated tests.
