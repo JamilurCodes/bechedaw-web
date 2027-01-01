@@ -177,7 +177,7 @@ export default async function HomePage() {
                       key={listing.id}
                       className={index === 0 ? "translate-x-2" : "-translate-x-4 scale-[0.95] opacity-95"}
                     >
-                      <ListingCard listing={listing} compact />
+                      <ListingCard listing={listing} compact eager={index === 0} />
                     </div>
                   ))}
                 </div>

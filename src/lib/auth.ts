@@ -9,13 +9,36 @@ const globalForAuth = globalThis as unknown as {
 };
 
 function requiredEnv(name: string): string {
-  const value = process.env[name];
+  const value = process.env[name]?.trim();
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
   return value;
 }
 
-const baseURL = (process.env.BETTER_AUTH_URL || "http://localhost:3000").replace(/\/+$/, "");
-const jwtAudience = process.env.JWT_AUDIENCE || "bechedaw-api";
+const isProduction = process.env.VERCEL_ENV === "production" || process.env.DEPLOYMENT_ENV === "production";
+const configuredBaseURL = process.env.BETTER_AUTH_URL?.trim();
+if (isProduction && !configuredBaseURL) {
+  throw new Error("BETTER_AUTH_URL is required in production.");
+}
+const baseURL = (configuredBaseURL || "http://localhost:3000").replace(/\/+$/, "");
+if (isProduction) {
+  let parsedBaseURL: URL;
+  try {
+    parsedBaseURL = new URL(baseURL);
+  } catch {
+    throw new Error("BETTER_AUTH_URL must be a valid absolute URL.");
+  }
+  if (
+    parsedBaseURL.protocol !== "https:" ||
+    parsedBaseURL.pathname !== "/" ||
+    parsedBaseURL.search ||
+    parsedBaseURL.hash ||
+    ["localhost", "127.0.0.1", "::1"].includes(parsedBaseURL.hostname)
+  ) {
+    throw new Error("BETTER_AUTH_URL must use a public HTTPS origin in production.");
+  }
+}
+
+const jwtAudience = isProduction ? requiredEnv("JWT_AUDIENCE") : process.env.JWT_AUDIENCE || "bechedaw-api";
 const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 const googleConfigured = Boolean(googleClientId && googleClientSecret);
@@ -24,9 +47,25 @@ if (Boolean(googleClientId) !== Boolean(googleClientSecret)) {
   console.warn("[auth] Google OAuth disabled: both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are required.");
 }
 
+const mongoUri = requiredEnv("MONGODB_URI");
+if (isProduction) {
+  let parsedMongoUri: URL;
+  try {
+    parsedMongoUri = new URL(mongoUri);
+  } catch {
+    throw new Error("MONGODB_URI must be a valid MongoDB connection string.");
+  }
+  if (
+    !["mongodb:", "mongodb+srv:"].includes(parsedMongoUri.protocol) ||
+    ["localhost", "127.0.0.1", "::1"].includes(parsedMongoUri.hostname)
+  ) {
+    throw new Error("MONGODB_URI must target a non-local MongoDB deployment in production.");
+  }
+}
+
 function getMongoClient(): MongoClient {
   if (!globalForAuth.__bechedawMongoClient) {
-    globalForAuth.__bechedawMongoClient = new MongoClient(requiredEnv("MONGODB_URI"), {
+    globalForAuth.__bechedawMongoClient = new MongoClient(mongoUri, {
       maxPoolSize: 20,
       serverSelectionTimeoutMS: 10000,
     });
@@ -34,8 +73,17 @@ function getMongoClient(): MongoClient {
   return globalForAuth.__bechedawMongoClient;
 }
 
+const databaseName = process.env.DB_NAME?.trim() || process.env.MONGODB_DB_NAME?.trim();
+if (isProduction && !databaseName) {
+  throw new Error("DB_NAME (or MONGODB_DB_NAME) is required in production.");
+}
+const authSecret = requiredEnv("BETTER_AUTH_SECRET");
+if (isProduction && authSecret.length < 32) {
+  throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters in production.");
+}
+
 const mongoClient = getMongoClient();
-const db = mongoClient.db(process.env.DB_NAME || process.env.MONGODB_DB_NAME || "bechedaw");
+const db = mongoClient.db(databaseName || "bechedaw");
 
 function assertPasswordPolicy(password: unknown) {
   if (typeof password !== "string") return;
@@ -51,7 +99,7 @@ function assertPasswordPolicy(password: unknown) {
 export const auth = betterAuth({
   appName: "Bechedaw.com",
   baseURL,
-  secret: requiredEnv("BETTER_AUTH_SECRET"),
+  secret: authSecret,
   trustedOrigins: [baseURL],
   database: mongodbAdapter(db, { client: mongoClient }),
   emailAndPassword: {

@@ -34,7 +34,7 @@ export default async function CategoriesPage() {
         />
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((category) => (
+          {categories.map((category, index) => (
             <Link
               key={category.id}
               href={`/categories/${category.slug}`}
@@ -44,6 +44,7 @@ export default async function CategoriesPage() {
                 <SafeImage
                   src={category.image}
                   alt={category.name}
+                  loading={index === 0 ? "eager" : "lazy"}
                   className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                 />
               </div>

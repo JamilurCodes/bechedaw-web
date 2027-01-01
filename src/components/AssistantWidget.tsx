@@ -37,13 +37,39 @@ export default function AssistantWidget() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const counter = useRef(0);
+  const requestRef = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (open && listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
   }, [messages, open, loading]);
+
+  useEffect(() => {
+    if (!open) requestRef.current?.abort();
+  }, [open]);
+
+  useEffect(() => {
+    return () => {
+      requestRef.current?.abort();
+      requestRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    inputRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      toggleRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   async function send(text: string) {
     const message = text.trim();
@@ -55,6 +81,9 @@ export default function AssistantWidget() {
       ]);
       return;
     }
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
     counter.current += 1;
     const userMessage: ChatMessage = { id: counter.current, role: "user", content: message };
     const history = messages
@@ -69,7 +98,9 @@ export default function AssistantWidget() {
         method: "POST",
         auth: "optional",
         body: { message, history },
+        signal: controller.signal,
       });
+      if (controller.signal.aborted) return;
       setMessages((prev) => [
         ...prev,
         {
@@ -81,6 +112,7 @@ export default function AssistantWidget() {
         },
       ]);
     } catch (error) {
+      if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) return;
       const message =
         error instanceof ApiError && error.status === 401
           ? "Please sign in to chat with Bechedaw Assistant. Your session is still active on other pages."
@@ -89,16 +121,20 @@ export default function AssistantWidget() {
             : "Bechedaw Assistant is unavailable right now. Please try again.";
       setMessages((prev) => [...prev, { id: ++counter.current, role: "assistant", content: message, error: true }]);
     } finally {
-      setLoading(false);
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setLoading(false);
+      }
     }
   }
 
   return (
     <>
       <button
+        ref={toggleRef}
         type="button"
         onClick={() => setOpen((value) => !value)}
-        aria-label={open ? "Close Bechedaw Assistant" : "Open Bechedaw Assistant"}
+        aria-label={open ? "Close Bechedaw Assistant" : "Ask Bechedaw Assistant"}
         aria-expanded={open}
         className="fixed right-4 bottom-4 z-[70] flex h-14 items-center gap-2 rounded-full bg-brand-700 px-4 text-sm font-semibold text-white shadow-[var(--shadow-pop)] transition hover:bg-brand-800 sm:right-6 sm:bottom-6"
       >
@@ -127,7 +163,15 @@ export default function AssistantWidget() {
             </div>
           </header>
 
-          <div ref={listRef} className="flex-1 space-y-4 overflow-y-auto bg-cream/60 px-4 py-4">
+          <div
+            ref={listRef}
+            role="log"
+            aria-label="Conversation with Bechedaw Assistant"
+            aria-live="polite"
+            aria-relevant="additions text"
+            aria-busy={loading}
+            className="flex-1 space-y-4 overflow-y-auto bg-cream/60 px-4 py-4"
+          >
             {messages.map((message) => (
               <div key={message.id} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div className={`max-w-[88%] space-y-2.5 ${message.role === "user" ? "items-end" : ""}`}>
@@ -232,6 +276,7 @@ export default function AssistantWidget() {
               Message Bechedaw Assistant
             </label>
             <textarea
+              ref={inputRef}
               id="assistant-input"
               rows={1}
               value={input}

@@ -8,7 +8,7 @@ import { Badge } from "./ui";
 import { CONDITION_LABELS, formatMoney, statusLabel } from "@/lib/format";
 import type { Listing } from "@/lib/types";
 
-export default function ListingCard({ listing, compact = false }: { listing: Listing; compact?: boolean }) {
+export default function ListingCard({ listing, compact = false, eager = false }: { listing: Listing; compact?: boolean; eager?: boolean }) {
   const image = listing.images?.[0];
   const sold = listing.status === "sold";
   return (
@@ -22,6 +22,7 @@ export default function ListingCard({ listing, compact = false }: { listing: Lis
         <SafeImage
           src={image}
           alt={listing.title}
+          loading={eager ? "eager" : "lazy"}
           className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
         />
         <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">

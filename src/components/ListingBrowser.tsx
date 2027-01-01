@@ -101,13 +101,19 @@ export default function ListingBrowser({ categories, facets, basePath = "/listin
   // Fetch from the Express search endpoint whenever the URL query changes.
   useEffect(() => {
     let cancelled = false;
+    let controller: AbortController | null = null;
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams(queryString);
       if (lockedCategory) params.set("category", lockedCategory);
       params.set("limit", "12");
+      controller = new AbortController();
       setLoading(true);
       setError(null);
-      apiFetch<ListingPage>("/listings", { query: Object.fromEntries(params.entries()), auth: "optional" })
+      apiFetch<ListingPage>("/listings", {
+        query: Object.fromEntries(params.entries()),
+        auth: "optional",
+        signal: controller.signal,
+      })
         .then((result) => {
           if (cancelled) return;
           setData(result);
@@ -124,6 +130,7 @@ export default function ListingBrowser({ categories, facets, basePath = "/listin
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      controller?.abort();
     };
   }, [queryString, lockedCategory]);
 
@@ -160,14 +167,14 @@ export default function ListingBrowser({ categories, facets, basePath = "/listin
     return qs ? `${pathname}?${qs}` : pathname;
   };
 
-  const filterPanel = (
+  const filterPanel = (prefix: "desktop" | "mobile") => (
     <div className="space-y-5">
       <div>
-        <label htmlFor="filter-category" className="field-label">
+        <label htmlFor={`${prefix}-filter-category`} className="field-label">
           Category
         </label>
         <Select
-          id="filter-category"
+          id={`${prefix}-filter-category`}
           value={category}
           disabled={Boolean(lockedCategory)}
           onChange={(event) => updateParams({ category: event.target.value || null })}
@@ -182,10 +189,10 @@ export default function ListingBrowser({ categories, facets, basePath = "/listin
       </div>
 
       <div>
-        <label htmlFor="filter-condition" className="field-label">
+        <label htmlFor={`${prefix}-filter-condition`} className="field-label">
           Condition
         </label>
-        <Select id="filter-condition" value={condition} onChange={(event) => updateParams({ condition: event.target.value || null })}>
+        <Select id={`${prefix}-filter-condition`} value={condition} onChange={(event) => updateParams({ condition: event.target.value || null })}>
           <option value="">Any condition</option>
           {CONDITIONS.map((value) => (
             <option key={value} value={value}>
@@ -199,17 +206,17 @@ export default function ListingBrowser({ categories, facets, basePath = "/listin
       </div>
 
       <div>
-        <label htmlFor="filter-location" className="field-label">
+        <label htmlFor={`${prefix}-filter-location`} className="field-label">
           Location
         </label>
         <Input
-          id="filter-location"
-          list="facet-locations"
+          id={`${prefix}-filter-location`}
+          list={`${prefix}-facet-locations`}
           value={location}
           placeholder="e.g. Dhaka"
           onChange={(event) => updateParams({ location: event.target.value })}
         />
-        <datalist id="facet-locations">
+        <datalist id={`${prefix}-facet-locations`}>
           {facets?.locations?.map((item) => (
             <option key={item.location} value={item.location} />
           ))}
@@ -220,11 +227,11 @@ export default function ListingBrowser({ categories, facets, basePath = "/listin
         <span className="field-label">Price range</span>
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label htmlFor="filter-min" className="sr-only">
+            <label htmlFor={`${prefix}-filter-min`} className="sr-only">
               Minimum price
             </label>
             <Input
-              id="filter-min"
+              id={`${prefix}-filter-min`}
               type="number"
               inputMode="decimal"
               min={0}
@@ -235,11 +242,11 @@ export default function ListingBrowser({ categories, facets, basePath = "/listin
             />
           </div>
           <div>
-            <label htmlFor="filter-max" className="sr-only">
+            <label htmlFor={`${prefix}-filter-max`} className="sr-only">
               Maximum price
             </label>
             <Input
-              id="filter-max"
+              id={`${prefix}-filter-max`}
               type="number"
               inputMode="decimal"
               min={0}
@@ -274,7 +281,7 @@ export default function ListingBrowser({ categories, facets, basePath = "/listin
             <SlidersHorizontal className="h-4 w-4 text-brand-700" aria-hidden />
             <h2 className="font-display text-lg font-semibold text-stone-900">Filters</h2>
           </div>
-          {filterPanel}
+          {filterPanel("desktop")}
         </div>
       </aside>
 
@@ -303,6 +310,7 @@ export default function ListingBrowser({ categories, facets, basePath = "/listin
               size="md"
               className="lg:hidden"
               onClick={() => setShowFilters((value) => !value)}
+              aria-controls="mobile-listing-filters"
               aria-expanded={showFilters}
             >
               <Filter className="h-4 w-4" aria-hidden /> Filters
@@ -332,14 +340,14 @@ export default function ListingBrowser({ categories, facets, basePath = "/listin
 
         {/* Mobile filters */}
         {showFilters ? (
-          <div className="card mb-5 p-5 lg:hidden">
+          <div id="mobile-listing-filters" className="card mb-5 p-5 lg:hidden">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-display text-lg font-semibold text-stone-900">Filters</h2>
               <button type="button" onClick={() => setShowFilters(false)} className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100" aria-label="Close filters">
                 <X className="h-5 w-5" aria-hidden />
               </button>
             </div>
-            {filterPanel}
+            {filterPanel("mobile")}
             <Button type="button" className="mt-5 w-full" onClick={() => setShowFilters(false)}>
               Show results
             </Button>
@@ -424,8 +432,8 @@ export default function ListingBrowser({ categories, facets, basePath = "/listin
           />
         ) : (
           <div className={`grid gap-5 transition-opacity sm:grid-cols-2 xl:grid-cols-3 ${loading ? "opacity-60" : "opacity-100"}`}>
-            {data.items.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
+            {data.items.map((listing, index) => (
+              <ListingCard key={listing.id} listing={listing} eager={index === 0} />
             ))}
           </div>
         )}

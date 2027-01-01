@@ -100,9 +100,13 @@ export function Field({
         {required ? <span className="ml-0.5 text-rose-600">*</span> : null}
       </label>
       {children}
-      {hint ? <p className="mt-1.5 text-xs text-stone-500">{hint}</p> : null}
+      {hint ? (
+        <p id={htmlFor ? `${htmlFor}-hint` : undefined} className="mt-1.5 text-xs text-stone-500">
+          {hint}
+        </p>
+      ) : null}
       {error ? (
-        <p role="alert" className="field-error">
+        <p id={htmlFor ? `${htmlFor}-error` : undefined} role="alert" className="field-error">
           {error}
         </p>
       ) : null}

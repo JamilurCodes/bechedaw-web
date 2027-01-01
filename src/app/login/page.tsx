@@ -20,14 +20,22 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(() => oauthErrorMessage(searchParams.get("error")));
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [submitting, setSubmitting] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setFieldErrors({});
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !password) {
-      setError("Please enter your email and password.");
+      const message = "Please enter your email and password.";
+      setError(message);
+      setFieldErrors({
+        ...(!trimmedEmail ? { email: "Enter your email address." } : {}),
+        ...(!password ? { password: "Enter your password." } : {}),
+      });
+      document.getElementById(!trimmedEmail ? "login-email" : "login-password")?.focus();
       return;
     }
     setSubmitting(true);
@@ -131,9 +139,11 @@ function LoginForm() {
           </div>
 
           <form className="space-y-4" onSubmit={onSubmit} noValidate>
-            <Field label="Email address" htmlFor="login-email" required>
+            <Field label="Email address" htmlFor="login-email" required error={fieldErrors.email}>
               <Input
                 id="login-email"
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? "login-email-error" : undefined}
                 name="email"
                 type="email"
                 autoComplete="email"
@@ -143,10 +153,12 @@ function LoginForm() {
                 placeholder="you@example.com"
               />
             </Field>
-            <Field label="Password" htmlFor="login-password" required>
+            <Field label="Password" htmlFor="login-password" required error={fieldErrors.password}>
               <div className="relative">
                 <Input
                   id="login-password"
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? "login-password-error" : undefined}
                   name="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
@@ -159,7 +171,7 @@ function LoginForm() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-xs font-semibold text-brand-700 hover:underline"
+                  className="absolute top-1/2 right-1 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-lg text-xs font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? "Hide" : "Show"}

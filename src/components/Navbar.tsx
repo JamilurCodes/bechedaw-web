@@ -54,6 +54,8 @@ export default function Navbar() {
   const [signingOut, setSigningOut] = useState(false);
   const [search, setSearch] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
+  const userMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
 
   const user = session?.user as
     | {
@@ -111,12 +113,48 @@ export default function Navbar() {
 
   useEffect(() => {
     if (!userMenuOpen) return;
+    const menuItems = () =>
+      Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') || []);
+    menuItems()[0]?.focus();
+
     const onDown = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) setUserMenuOpen(false);
     };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setUserMenuOpen(false);
+        userMenuTriggerRef.current?.focus();
+        return;
+      }
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+      const items = menuItems();
+      if (!items.length) return;
+      event.preventDefault();
+      const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+      if (event.key === "Home") items[0].focus();
+      else if (event.key === "End") items.at(-1)?.focus();
+      else if (event.key === "ArrowDown") items[(currentIndex + 1) % items.length].focus();
+      else items[(currentIndex <= 0 ? items.length : currentIndex) - 1].focus();
+    };
     document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [userMenuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      mobileMenuTriggerRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -174,7 +212,7 @@ export default function Navbar() {
             <Store className="h-5 w-5" aria-hidden />
           </span>
           <span className="font-display text-[1.35rem] leading-none font-semibold tracking-tight text-brand-900">
-            Bechedaw<span className="text-brand-500">.com</span>
+            Bechedaw<span className="text-brand-700">.com</span>
           </span>
         </Link>
 
@@ -228,7 +266,7 @@ export default function Navbar() {
               ) : null}
               <Link
                 href="/dashboard/notifications"
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-stone-700 transition hover:bg-stone-100"
+                className="relative inline-flex h-11 w-11 items-center justify-center rounded-lg text-stone-700 transition hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
               >
                 <Bell className="h-5 w-5" aria-hidden />
@@ -240,9 +278,10 @@ export default function Navbar() {
               </Link>
               <div className="relative" ref={menuRef}>
                 <button
+                  ref={userMenuTriggerRef}
                   type="button"
                   onClick={() => setUserMenuOpen((open) => !open)}
-                  className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm transition hover:bg-stone-100"
+                  className="flex min-h-11 items-center gap-2 rounded-xl px-2 py-1.5 text-sm transition hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                   aria-haspopup="menu"
                   aria-expanded={userMenuOpen}
                   aria-label="Account menu"
@@ -327,10 +366,12 @@ export default function Navbar() {
         </div>
 
         <button
+          ref={mobileMenuTriggerRef}
           type="button"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-stone-700 transition hover:bg-stone-100 lg:hidden"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-stone-700 transition hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:hidden"
           onClick={() => setMenuOpen((open) => !open)}
           aria-label={menuOpen ? "Close menu" : "Open menu"}
+          aria-controls="mobile-navigation"
           aria-expanded={menuOpen}
         >
           {menuOpen ? <X className="h-6 w-6" aria-hidden /> : <Menu className="h-6 w-6" aria-hidden />}
@@ -345,6 +386,7 @@ export default function Navbar() {
           animate={{ opacity: 1, height: "auto" }}
           exit={{ opacity: 0, height: 0 }}
           transition={{ duration: 0.2, ease: "easeOut" }}
+          id="mobile-navigation"
           className="overflow-hidden border-t border-stone-200 bg-cream lg:hidden"
         >
           <div className="container-page flex max-h-[calc(100vh-4rem)] flex-col gap-1 overflow-y-auto py-3">

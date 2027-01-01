@@ -6,7 +6,11 @@ import AssistantWidget from "@/components/AssistantWidget";
 import MotionProvider from "@/components/MotionProvider";
 import { ToastProvider } from "@/components/toast";
 
+const siteUrl = process.env.BETTER_AUTH_URL || "https://bechedaw-web-ruddy.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  alternates: { canonical: "/" },
   title: {
     default: "Bechedaw.com — Buy and sell pre-owned goods in your community",
     template: "%s · Bechedaw.com",

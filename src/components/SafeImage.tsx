@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 
 type SafeImageProps = {
@@ -13,11 +14,18 @@ type SafeImageProps = {
 };
 
 const FALLBACK = "/placeholder.svg";
+const DEFAULT_SIZES = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw";
 
-/**
- * Plain <img> wrapper (no next/image remote-pattern configuration required)
- * with a graceful local fallback when a listing image is missing or broken.
- */
+function isImgBbImage(src: string) {
+  try {
+    const url = new URL(src);
+    return url.protocol === "https:" && url.hostname === "i.ibb.co";
+  } catch {
+    return false;
+  }
+}
+
+/** Optimize trusted ImgBB images and preserve direct-URL support for other hosts. */
 export default function SafeImage({
   src,
   alt,
@@ -30,25 +38,29 @@ export default function SafeImage({
   const [failed, setFailed] = useState(false);
   const [prevSrc, setPrevSrc] = useState<string | null | undefined>(src);
   if (prevSrc !== src) {
-    // Reset the error flag when the source changes (e.g. carousel / re-render).
     setPrevSrc(src);
     setFailed(false);
   }
+
   const resolved = !src || failed ? FALLBACK : src;
+  const dimensions = { width: width ?? 800, height: height ?? 600 };
+  const onError = () => {
+    if (!failed) setFailed(true);
+  };
+
+  // Only ImgBB is fetched by the server-side optimizer. Direct user-provided
+  // URLs remain browser-loaded, avoiding both remote-host breakage and SSRF risk.
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
+    <Image
       src={resolved}
       alt={alt}
       className={className}
-      width={width}
-      height={height}
+      {...dimensions}
       loading={loading}
-      sizes={sizes}
+      sizes={sizes || DEFAULT_SIZES}
+      unoptimized={resolved !== FALLBACK && !isImgBbImage(resolved)}
       decoding="async"
-      onError={() => {
-        if (!failed) setFailed(true);
-      }}
+      onError={onError}
       referrerPolicy="no-referrer"
     />
   );

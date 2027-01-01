@@ -11,6 +11,7 @@ import GoogleAuthButton from "@/components/GoogleAuthButton";
 import { Button, Field, Input, PageLoader } from "@/components/ui";
 
 type Intent = "buy" | "sell";
+type RegisterFieldErrors = Partial<Record<"name" | "email" | "password" | "confirm", string>>;
 
 function passwordProblem(password: string): string | null {
   if (password.length < 6) return "Password must be at least 6 characters long.";
@@ -33,28 +34,41 @@ function RegisterForm() {
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(() => oauthErrorMessage(searchParams.get("error")));
+  const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setFieldErrors({});
     const trimmedName = name.trim();
     const trimmedEmail = email.trim().toLowerCase();
     if (trimmedName.length < 2) {
-      setError("Please enter your full name (at least 2 characters).");
+      const message = "Please enter your full name (at least 2 characters).";
+      setError(message);
+      setFieldErrors({ name: message });
+      document.getElementById("register-name")?.focus();
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setError("Please enter a valid email address.");
+      const message = "Please enter a valid email address.";
+      setError(message);
+      setFieldErrors({ email: message });
+      document.getElementById("register-email")?.focus();
       return;
     }
     const problem = passwordProblem(password);
     if (problem) {
       setError(problem);
+      setFieldErrors({ password: problem });
+      document.getElementById("register-password")?.focus();
       return;
     }
     if (password !== confirm) {
-      setError("Passwords do not match.");
+      const message = "Passwords do not match.";
+      setError(message);
+      setFieldErrors({ confirm: message });
+      document.getElementById("register-confirm")?.focus();
       return;
     }
     setSubmitting(true);
@@ -159,25 +173,30 @@ function RegisterForm() {
                 ).map((option) => {
                   const active = intent === option.value;
                   return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => setIntent(option.value)}
-                      className={`relative rounded-xl border-2 p-3 text-left transition ${
-                        active ? "border-brand-600 bg-brand-50" : "border-stone-200 bg-white hover:border-stone-300"
-                      }`}
-                    >
-                      <option.icon className={`h-5 w-5 ${active ? "text-brand-700" : "text-stone-500"}`} aria-hidden />
-                      <p className="mt-2 text-sm font-semibold text-stone-900">{option.title}</p>
-                      <p className="mt-0.5 text-xs leading-snug text-stone-600">{option.text}</p>
-                      {active ? (
-                        <span className="absolute top-2.5 right-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand-700 text-white">
-                          <Check className="h-3 w-3" aria-hidden />
-                        </span>
-                      ) : null}
-                    </button>
+                    <label key={option.value} className="block cursor-pointer">
+                      <input
+                        className="peer sr-only"
+                        type="radio"
+                        name="signup-intent"
+                        value={option.value}
+                        checked={active}
+                        onChange={() => setIntent(option.value)}
+                      />
+                      <span
+                        className={`relative block rounded-xl border-2 p-3 text-left transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2 ${
+                          active ? "border-brand-600 bg-brand-50" : "border-stone-200 bg-white hover:border-stone-300"
+                        }`}
+                      >
+                        <option.icon className={`h-5 w-5 ${active ? "text-brand-700" : "text-stone-500"}`} aria-hidden />
+                        <span className="mt-2 block text-sm font-semibold text-stone-900">{option.title}</span>
+                        <span className="mt-0.5 block text-xs leading-snug text-stone-600">{option.text}</span>
+                        {active ? (
+                          <span className="absolute top-2.5 right-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand-700 text-white">
+                            <Check className="h-3 w-3" aria-hidden />
+                          </span>
+                        ) : null}
+                      </span>
+                    </label>
                   );
                 })}
               </div>
@@ -203,9 +222,11 @@ function RegisterForm() {
               <span className="h-px flex-1 bg-stone-200" />
             </div>
 
-            <Field label="Full name" htmlFor="register-name" required>
+            <Field label="Full name" htmlFor="register-name" required error={fieldErrors.name}>
               <Input
                 id="register-name"
+                aria-invalid={Boolean(fieldErrors.name)}
+                aria-describedby={fieldErrors.name ? "register-name-error" : undefined}
                 name="name"
                 autoComplete="name"
                 required
@@ -215,9 +236,11 @@ function RegisterForm() {
                 placeholder="e.g. Ayesha Rahman"
               />
             </Field>
-            <Field label="Email address" htmlFor="register-email" required>
+            <Field label="Email address" htmlFor="register-email" required error={fieldErrors.email}>
               <Input
                 id="register-email"
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? "register-email-error" : undefined}
                 name="email"
                 type="email"
                 autoComplete="email"
@@ -232,11 +255,14 @@ function RegisterForm() {
                 label="Password"
                 htmlFor="register-password"
                 required
+                error={fieldErrors.password}
                 hint="At least 6 characters, with uppercase and lowercase letters."
               >
                 <div className="relative">
                   <Input
                     id="register-password"
+                    aria-invalid={Boolean(fieldErrors.password)}
+                    aria-describedby={`register-password-hint${fieldErrors.password ? " register-password-error" : ""}`}
                     name="password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
@@ -250,16 +276,18 @@ function RegisterForm() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((value) => !value)}
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-xs font-semibold text-brand-700 hover:underline"
+                    className="absolute top-1/2 right-1 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-lg text-xs font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                     aria-label={showPassword ? "Hide password" : "Show password"}
                   >
                     {showPassword ? "Hide" : "Show"}
                   </button>
                 </div>
               </Field>
-              <Field label="Confirm password" htmlFor="register-confirm" required>
+              <Field label="Confirm password" htmlFor="register-confirm" required error={fieldErrors.confirm}>
                 <Input
                   id="register-confirm"
+                  aria-invalid={Boolean(fieldErrors.confirm)}
+                  aria-describedby={fieldErrors.confirm ? "register-confirm-error" : undefined}
                   name="confirmPassword"
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
@@ -276,7 +304,7 @@ function RegisterForm() {
             </Button>
             <p className="text-center text-xs text-stone-500">
               By creating an account you agree to our{" "}
-              <Link href="/terms" className="text-brand-700 hover:underline">
+              <Link href="/terms" className="text-brand-950 underline underline-offset-2 hover:text-brand-700">
                 Terms &amp; marketplace rules
               </Link>
               .

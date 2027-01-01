@@ -173,7 +173,10 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
         cache: "no-store",
         body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
       });
-    } catch {
+    } catch (error) {
+      if (error && typeof error === "object" && "name" in error && error.name === "AbortError") {
+        throw error;
+      }
       throw new ApiError(
         0,
         "We couldn't reach the Bechedaw server. Check your connection and try again.",
