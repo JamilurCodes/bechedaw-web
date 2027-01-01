@@ -47,18 +47,39 @@ if (Boolean(googleClientId) !== Boolean(googleClientSecret)) {
   console.warn("[auth] Google OAuth disabled: both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are required.");
 }
 
+function mongoHostnames(uri: string): string[] | null {
+  const match = /^mongodb(?:\+srv)?:\/\/([^/?#]+)/.exec(uri.trim());
+  if (!match) return null;
+  let authority = match[1];
+  const atIndex = authority.lastIndexOf("@");
+  if (atIndex >= 0) authority = authority.slice(atIndex + 1);
+  const hosts = authority.split(",").map((host) => host.trim()).filter(Boolean);
+  if (!hosts.length) return null;
+  const hostnames: string[] = [];
+  for (const host of hosts) {
+    if (/\s/.test(host)) return null;
+    let hostname = host;
+    if (hostname.startsWith("[")) {
+      const end = hostname.indexOf("]");
+      if (end < 0) return null;
+      hostname = hostname.slice(1, end);
+    } else {
+      const colon = hostname.indexOf(":");
+      if (colon >= 0) hostname = hostname.slice(0, colon);
+    }
+    if (!hostname) return null;
+    hostnames.push(hostname.toLowerCase());
+  }
+  return hostnames;
+}
+
 const mongoUri = requiredEnv("MONGODB_URI");
 if (isProduction) {
-  let parsedMongoUri: URL;
-  try {
-    parsedMongoUri = new URL(mongoUri);
-  } catch {
+  const hostnames = mongoHostnames(mongoUri);
+  if (!hostnames) {
     throw new Error("MONGODB_URI must be a valid MongoDB connection string.");
   }
-  if (
-    !["mongodb:", "mongodb+srv:"].includes(parsedMongoUri.protocol) ||
-    ["localhost", "127.0.0.1", "::1"].includes(parsedMongoUri.hostname)
-  ) {
+  if (hostnames.some((hostname) => ["localhost", "127.0.0.1", "::1"].includes(hostname))) {
     throw new Error("MONGODB_URI must target a non-local MongoDB deployment in production.");
   }
 }
