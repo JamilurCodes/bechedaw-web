@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 /**
  * Next.js 16 Proxy (formerly middleware).
@@ -24,7 +24,15 @@ const SELLER_APPROVED_AREA = /^\/dashboard\/seller(\/|$)/;
 const ADMIN_AREA = /^\/dashboard\/admin(\/|$)/;
 const USER_AREA = /^\/dashboard\/user(\/|$)/;
 
-function safeNext(value) {
+type ProxyUser = {
+  role?: string;
+  sellerStatus?: string | null;
+  isBanned?: boolean;
+};
+
+type SessionPayload = { user?: ProxyUser };
+
+function safeNext(value: string | null | undefined): string | null {
   if (!value || typeof value !== "string") return null;
   const trimmed = value.trim();
   if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return null;
@@ -32,11 +40,11 @@ function safeNext(value) {
   return trimmed;
 }
 
-function hasSessionCookie(request) {
+function hasSessionCookie(request: NextRequest): boolean {
   return SESSION_COOKIE_NAMES.some((name) => Boolean(request.cookies.get(name)?.value));
 }
 
-function clearSessionCookies(response) {
+function clearSessionCookies(response: NextResponse): NextResponse {
   for (const name of SESSION_COOKIE_NAMES) {
     try {
       response.cookies.delete(name);
@@ -47,7 +55,7 @@ function clearSessionCookies(response) {
   return response;
 }
 
-function homeFor(user) {
+function homeFor(user: { role?: string; sellerStatus?: string | null }): string {
   if (user.role === "admin") return "/dashboard/admin";
   if (user.role === "seller") {
     return user.sellerStatus === "approved" ? "/dashboard/seller" : "/dashboard/seller/status";
@@ -55,7 +63,7 @@ function homeFor(user) {
   return "/dashboard/user";
 }
 
-async function lookupSession(request) {
+async function lookupSession(request: NextRequest): Promise<SessionPayload | null> {
   const cookie = request.headers.get("cookie") || "";
   const response = await fetch(`${AUTH_URL}/api/auth/get-session`, {
     method: "GET",
@@ -69,12 +77,18 @@ async function lookupSession(request) {
   });
   if (response.status === 401 || response.status === 403) return null;
   if (!response.ok) throw new Error(`Session lookup failed with status ${response.status}`);
-  const payload = await response.json().catch(() => null);
-  if (!payload || typeof payload !== "object" || !payload.user) return null;
-  return payload;
+  const payload: unknown = await response.json().catch(() => null);
+  if (!payload || typeof payload !== "object" || !("user" in payload)) return null;
+  const user = (payload as { user?: unknown }).user;
+  if (!user || typeof user !== "object") return null;
+  return { user: user as ProxyUser };
 }
 
-function redirectTo(request, pathname, params) {
+function redirectTo(
+  request: NextRequest,
+  pathname: string,
+  params?: Record<string, string | null | undefined>,
+): NextResponse {
   const url = new URL(pathname, request.url);
   if (params) {
     for (const [key, value] of Object.entries(params)) {
@@ -84,7 +98,7 @@ function redirectTo(request, pathname, params) {
   return NextResponse.redirect(url);
 }
 
-export async function proxy(request) {
+export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
   const fullPath = `${pathname}${search}`;
   const isAuthPage = pathname === "/login" || pathname === "/register";
@@ -95,7 +109,7 @@ export async function proxy(request) {
     return redirectTo(request, "/login", { next: fullPath });
   }
 
-  let session;
+  let session: SessionPayload | null;
   try {
     session = await lookupSession(request);
   } catch {
@@ -116,7 +130,7 @@ export async function proxy(request) {
     return clearSessionCookies(response);
   }
 
-  const user = session.user || {};
+  const user: ProxyUser = session.user || {};
   const role = user.role || "user";
 
   if (user.isBanned) {

@@ -105,14 +105,14 @@ They cover the public homepage, category/listing/detail routes, search/filter UR
   - `error.tsx` — route-level error UI with retry (`reset`) and safe home link
 - `src/components/` — shared client and server UI (`Navbar`, `ListingCard`, `Modal`, `AssistantWidget`, `DashboardShell`, `MotionProvider`, `MotionPrimitives`, etc.)
 - `src/lib/` — API clients, auth/session helpers, server data fetching, formatting, types, navigation helpers
-- `src/proxy.js` — Next.js 16 proxy (formerly middleware) for route protection
+- `src/proxy.ts` — Next.js 16 proxy (formerly middleware) for route protection
 
 ## Architecture notes
 
 - **Browser API calls:** use `apiFetch` / `apiDownload` from `src/lib/api.ts`. Requests go to same-origin `/api/backend/*`, rewritten in `next.config.ts` to `${API_URL}/api/*`. A short-lived JWT is fetched from `/api/auth/token` and cached in memory only; it is never stored in `localStorage`. Payment/API errors never clear the Better Auth session.
 - **Server-side public fetches:** `src/lib/server-api.ts` exports `serverGetResult` (plus `unwrapServerResult` and `serverGetOptional`). Results distinguish a genuine `404` (`reason: "not-found"`) from timeouts, network failures, malformed responses, and `5xx` (`reason: "unavailable"`). Listing detail, category detail, checkout, homepage, and listings pages render `notFound()` only for real 404s and otherwise surface the route error state with retry instead of showing empty fallbacks as if data did not exist.
 - **Auth layering:**
-  1. `src/proxy.js` redirects signed-out visitors on private routes, handles role/seller-status gates, rewrites auth lookup failures to `/session-error` without clearing cookies, and clears stale cookies only for definite signed-out responses.
+  1. `src/proxy.ts` redirects signed-out visitors on private routes, handles role/seller-status gates, rewrites auth lookup failures to `/session-error` without clearing cookies, and clears stale cookies only for definite signed-out responses.
   2. Server layouts/pages call `requireUser` from `src/lib/session.ts`; role dashboards enforce role/seller status.
   3. Express verifies the JWT and loads the live MongoDB user before authorizing. Frontend role visibility is not an authorization boundary.
 - **Google OAuth:** optional; enabled only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are both set. Better Auth owns `${BETTER_AUTH_URL}/api/auth/callback/google`; there is no custom callback route. OAuth-created users remain `role: "user"`, email sign-up with `signupIntent: "sell"` starts `role: "seller"` with `sellerStatus: "pending"`, and account linking is conservative (no trusted providers, no different-email linking, no profile overwrite on link). Real Google browser consent is an external step not covered by local automated tests.

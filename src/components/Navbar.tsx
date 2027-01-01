@@ -56,6 +56,7 @@ export default function Navbar() {
   const menuRef = useRef<HTMLDivElement>(null);
   const userMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const lastPathnameRef = useRef(pathname);
 
   const user = session?.user as
     | {
@@ -104,6 +105,8 @@ export default function Navbar() {
   }, [refreshUnread]);
 
   useEffect(() => {
+    if (lastPathnameRef.current === pathname) return;
+    lastPathnameRef.current = pathname;
     const timer = window.setTimeout(() => {
       setMenuOpen(false);
       setUserMenuOpen(false);
